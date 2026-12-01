@@ -93,6 +93,7 @@ colnames(egretData)[colnames(egretData) == "responseVar"] <- "responseVarClean"
 colnames(egretData)[colnames(egretData) == "responseValueNum"] <- "responseValue"
 colnames(egretData)[colnames(egretData) == "coldStratDur"] <- "chillDuration"
 }
+
 #####################################################
 # Prep the usda data using the same cleaning rules 
 d <- read.csv("output/usdaGerminationCleaned.csv")
@@ -176,3 +177,45 @@ d <- rbind(usdaData, egretData)
 write.csv(d,"output/egretUSDA.csv", row.names = FALSE)
 
 #length(unique(d$latbi)) #568 spp if left incomplete
+
+
+# what is the average day/night temp:
+e <- read.csv("output/egretclean.csv")
+
+subby <- e[,c("latbi","datasetIDstudy","provLatLon","chillTemp", "chillDuration","chillTempUnc", "chillTempCycle",
+              "chillLightCycle","germTempGen","germTemp", "germDuration", "germTempClass", "germTempDay","germTempNight",
+              "germPhotoperiod", "germPhotoperiodDay","germPhotoperiodNight", "scarifTypeGen","scarifTypeSpe","chemicalCor","storageType",         
+              "storageDetails","storageTemp","storageDuration")]
+
+subby <- subby[complete.cases(subby[, c("germTempDay","germTempNight")]),]
+
+subby$label <- paste(subby$latbi, subby$datasetIDstudy, subby$provLatLon, subby$chillTemp, subby$chillDuration, subby$chillTempUnc, subby$chillTempCycle, 
+subby$chillLightCycle, subby$germTempGen, subby$germTemp, subby$germDuration, subby$germTempClass, subby$germPhotoperiod, subby$germPhotoperiodDay, 
+subby$germPhotoperiodNight, subby$scarifTypeGen, subby$scarifTypeSpe, subby$chemicalCor, subby$storageType, subby$storageDetails, subby$storageTemp, subby$storageDuration)
+
+usdaAvgDay <- aggregate(subby[c("germTempDay","germTempNight")], 
+                        subby[c("label")], FUN = mean)
+
+mean(usdaAvgDay$germTempDay) #22.5951
+mean(usdaAvgDay$germTempNight, na.rm = T) #15.95634
+
+### USDA
+
+d <- read.csv("output/usdaGerminationCleaned.csv")
+
+subby <- d[,c("latbi","pregermination_treatment_time_minutes", "pregermination_treatment_hot_water_soak_C", "pretreatment",
+              "cold_stratification_temp_C", "warm_stratification_days", "cold_stratification_days",
+              "dailyl_light_hours", "day_temp_celsius", "night_temp_celsius","temp_unspecified_time_of_day_celsius","test_duration_in_days",
+              "tempDayAvg","tempNightAvg")]
+
+subby <- subby[complete.cases(subby[, c("tempDayAvg", "tempNightAvg")]),]
+
+subby$label <- paste(subby$latbi, subby$pregermination_treatment_time_minutes, subby$pregermination_treatment_hot_water_soak_C, subby$pretreatment, 
+                      subby$cold_stratification_temp_C, subby$warm_stratification_days, subby$cold_stratification_days, subby$dailyl_light_hours, 
+                      subby$day_temp_celsius, subby$night_temp_celsius, subby$temp_unspecified_time_of_day_celsius, subby$test_duration_in_days)
+
+usdaAvgDay <- aggregate(subby[c("tempDayAvg","tempNightAvg")], 
+                        subby[c("label")], FUN = mean)
+
+mean(usdaAvgDay$tempDayAvg) #25.03533
+mean(usdaAvgDay$tempNightAvg, na.rm = T) #17.90043
