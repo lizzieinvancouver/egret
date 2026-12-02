@@ -27,6 +27,27 @@ if(length(grep("deirdre", getwd()) > 0)) {
 # 0. Get the cleaned data
 source('cleaning/cleanAll.R')
 originald <- d
+
+# forbes09: chill.duration missing for one row? TO MOVE SOMEWHERE
+specific_cases <- d$datasetID %in% "forbes09" & d$figure %in% "Table 3" & d$chillTemp %in% "5" & is.na(d$chillDuration)
+d$chillDuration[specific_cases] <- "21"
+
+# tylkowski91: I don't know WTF happened in the cleaning
+specific_cases <- d$datasetID %in% "tylkowski91" & d$study %in% "exp1" & d$treatment %in% "thermal stratification (cold phase)"
+d$chillTemp[specific_cases] <- paste(d$chillTemp[specific_cases], "then 3")
+d$chillDuration[specific_cases] <- paste(d$chillDuration[specific_cases], "then", d$chill.duration[specific_cases])
+d$chillTempCycle[specific_cases] <- "24 and 24 then NA"
+d$germDuration[specific_cases] <- "0"
+
+specific_cases <- d$datasetID %in% "tylkowski91" & d$study %in% "exp1" & d$germTemp %in% "15/3" &
+  !(d$treatment %in% "thermal stratification (cold phase)") & d$responseVar %in% "percent.germ"
+# d$responseValueNum[specific_cases & d$chillTemp %in% "15 and 25 then 3" & d$chillDuration %in% "126 then 126"] <- 69.3
+d$responseValueNum[specific_cases & d$chillTemp %in% "15 and 25 then 3" & d$chillDuration %in% "126 then 168"] <- 69.3
+d$responseValueNum[specific_cases & d$chillTemp %in% "15 and 25 then 3" & d$chillDuration %in% "168 then 126"] <- 58.7
+d$responseValueNum[specific_cases & d$chillTemp %in% "15 and 25 then 3" & d$chillDuration %in% "168 then 168"] <- 61.7
+d$responseValueNum[specific_cases & d$chillTemp %in% "10 and 20 then 3" & d$chillDuration %in% "126 then 126"] <- 5.3
+d$responseValueNum[specific_cases & d$chillTemp %in% "10 and 20 then 3" & d$chillDuration %in% "126 then 168"] <- 1.3
+
 source('analyseSeedCues/summarizeStrat.R')
 #d <- read.csv('output/egretclean.csv')
 rm(list=ls()[which(!(ls() %in% c('originald', 'd', 'idsnotcorrected')))])
@@ -68,6 +89,156 @@ treats <- c('datasetID', 'study',
             
 )
 
+#-------------------------------------------------------------------------------------------------------#
+# Here, there is some silent cleaning that I've been doing for a while...
+# And that should be double-checked by someone else (and likely move somewhere else)
+# I mentioned this at least once in a retreat, but I will wait a bit more because
+# I feel people are tired of cleaning (and je comprends pourquoi)
+# (and I do more cleaning later on in this script...)
+
+# Here I'm building a new colum that is important only for some studies
+# This the "seed lot" ID. Sometimes it's the year that differ for example, and it was ignored until now (I think?)
+# and so this should represent two different "experiments" in the model (otherwise it's weirdly mixing)
+d$lotID <- paste(trimws(gsub("\\s+", " ", d$source.population)), d$year.collected, sep = "_")
+specific_cases <- d$datasetID %in% "tylkowski07"
+shrub <- ifelse(grepl("Shrub [A-Z]", d$Notes[specific_cases]), sub(".*(Shrub [A-Z]).*", "\\1", d$Notes[specific_cases]), NA)
+d$lotID[specific_cases] <- paste(d$lotID[specific_cases], shrub, sep = "_")
+specific_cases <- d$datasetID %in% "crank92"
+d$lotID[specific_cases] <- paste(d$lotID[specific_cases], d$other.treatment[specific_cases], sep = "_")
+treats <- c(treats, "lotID")
+
+# Moisture content only given in notes
+specific_cases <- d$datasetID %in% c("yang10", "yang18c") & grepl("Moisture content: [0-9.]+%", d$Notes)
+d$other.treatment[specific_cases] <- sub(".*(Moisture content: [0-9.]+%).*", "\\1", d$Notes[specific_cases])
+
+# Acid scarification duration lost in cleaning (but not for hot water?)
+specific_cases <- d$datasetID %in% "al-absi10" & d$scarifTypeSpe %in% "chemical - H2SO4"
+d$scarifTypeSpe[specific_cases] <- paste(d$scarifTypeSpe[specific_cases], sub(".*\\.([0-9]+)min$", "\\1 min", d$scarif.type[specific_cases]))
+
+# idem, treatment duration is nowhere?
+specific_cases <- d$datasetID %in% "rouhi13" & d$scarifTypeSpe %in% "chemical - H2SO4"
+d$scarifTypeSpe[specific_cases] <- paste(d$scarifTypeSpe[specific_cases], round(as.numeric(d$trt.duration[specific_cases]) * 24 * 60, 1), "min")
+
+# Here I think 2-year storage entered as 365 days in storage.time?
+specific_cases <- d$datasetID %in% "forbes09" & d$trt.duration %in% "730"
+d$storageNoStratDur[specific_cases] <- "730"
+
+# kolodziejek18 exp1: light treatment "dry stored, dark" 
+specific_cases <- d$datasetID %in% "kolodziejek18" & d$study %in% "exp1" &
+  d$treatment %in% "dry stored, dark" & d$photoperiodCor %in% "light"
+d$treatment[specific_cases] <- "dry stored, light "
+
+# nurse08: soil water potential was nowhere
+specific_cases <- d$datasetID %in% "nurse08" & d$figure %in% c("Fig 4a", "Fig 4e")
+d$other.treatment[specific_cases] <- paste0(d$other.treatment[specific_cases], " soil at 0kPa")
+specific_cases <- d$datasetID %in% "nurse08" & d$figure %in% c("Fig 4b", "Fig 4f")
+d$other.treatment[specific_cases] <- paste0(d$other.treatment[specific_cases], " soil at -0.32kPa")
+specific_cases <- d$datasetID %in% "nurse08" & d$figure %in% c("Fig 4c", "Fig 4g")
+d$other.treatment[specific_cases] <- paste0(d$other.treatment[specific_cases], " soil at -10kPa")
+specific_cases <- d$datasetID %in% "nurse08" & d$figure %in% c("Fig 4d", "Fig 4h")
+d$other.treatment[specific_cases] <- paste0(d$other.treatment[specific_cases], " soil at -500kPa")
+
+# chemical duration only in trt.duration
+specific_cases <- d$datasetID %in% "lo19" & d$chemical %in% "Control"
+d$chemicalCor[specific_cases] <- NA
+specific_cases <- d$datasetID %in% "lo19" & grepl("plasma", d$chemicalCor)
+d$chemicalCor[specific_cases] <- paste(d$chemicalCor[specific_cases], d$trt.duration[specific_cases])
+
+# again, duration was lost?
+specific_cases <- d$datasetID %in% "keshtkar08" & d$chemicalCor %in% "H2SO4"
+d$chemicalCor[specific_cases] <- paste(d$chemicalCor[specific_cases], round(as.numeric(d$trt.duration[specific_cases]) * 24 * 60), "min")
+
+# forbes09 Table 3: the 7 shrubs were all entered as exp3 (in the order of the table)
+specific_cases <- which(d$datasetID %in% "forbes09" & d$figure %in% "Table 3" & d$responseVar %in% "percent.germ")
+d$study[specific_cases] <- paste0("exp", rep(c(1, 3, 9, 11, 16, 22, 26), 4))
+d$other.treatment[specific_cases] <- "Table 3 experiment"
+
+# forbes09: exp1 to exp27 are the 27 shrubs, not different experiments
+specific_cases <- d$datasetID %in% "forbes09"
+d$lotID[specific_cases] <- paste(d$lotID[specific_cases], "shrub", sub("exp", "", d$study[specific_cases]), sep = "_")
+d$study[specific_cases] <- "exp1"
+
+# ren04: alaschanicum and potaninii entered as mongolicum 
+specific_cases <- d$datasetID %in% "ren04" & d$species %in% "mongolicum" & as.numeric(d$responseValueNum) %in% c(25.54, 37.31)
+d$species[specific_cases] <- "alaschanicum"
+specific_cases <- d$datasetID %in% "ren04" & d$species %in% "mongolicum" & as.numeric(d$responseValueNum) %in% c(33.32, 46.35)
+d$species[specific_cases] <- "potaninii"
+
+# basbag09 figure 1: 0-100 degC are pretreatments but germination is at 25 degC like in table 1
+specific_cases <- d$datasetID %in% "basbag09" & d$figure %in% "Figure 1"
+d$other.treatment[specific_cases] <- paste("Figure 1:", ifelse(d$treatment[specific_cases] %in% "control", "control", paste0(d$germTemp[specific_cases], "C")))
+d$germTemp[specific_cases] <- "25"
+d$germTempGen[specific_cases] <- "25"
+d$germTempDay[specific_cases] <- "25"
+
+# the control seemed also to have been measured once in each pre-treatment
+specific_cases <- d$datasetID %in% "basbag09" & grepl("Table 1", d$figure) & d$treatment %in% "control"
+d$other.treatment[specific_cases] <- paste("control,", c("10", "20", "30")[match(as.numeric(d$responseValueNum[specific_cases]), c(8.43, 9.00, 7.74))], "min block")
+
+# schutz02: it seems chill.temp and germTemp were mixed? somehow
+specific_cases <- d$datasetID %in% "schutz02" & d$figure %in% "Figure 1"
+d$germTemp[specific_cases] <- d$chill.temp[specific_cases]
+d$germTempGen[specific_cases] <- ifelse(d$chill.temp[specific_cases] %in% "22/10", "15", d$chill.temp[specific_cases])
+d$germTempDay[specific_cases] <- ifelse(d$chill.temp[specific_cases] %in% "22/10", "22", d$chill.temp[specific_cases])
+d$germTempNight[specific_cases] <- ifelse(d$chill.temp[specific_cases] %in% "22/10", "10", d$chill.temp[specific_cases])
+
+# fresh vs dried seeds only in notes
+specific_cases <- d$datasetID %in% "tylkowski91" & grepl("fresh seeds|dried seeds", d$Notes)
+d$other.treatment[specific_cases] <- sub(".*(fresh seeds|dried seeds).*", "\\1", d$Notes[specific_cases])
+
+# seed moisture content in notes
+specific_cases <- d$datasetID %in% "pipinis20" & grepl("Seed moisture content", d$Notes)
+d$other.treatment[specific_cases] <- sub(".*(Seed moisture content = [0-9.]+%).*", "\\1", d$Notes[specific_cases])
+
+# time and germination swapped
+specific_cases <- d$datasetID %in% "harrington09" & d$study %in% "exp1" & d$figure %in% "figure1" & d$germTemp %in% "10/15"
+newtime <- d$responseValueNum[specific_cases]
+newvalue <- d$germDuration[specific_cases]
+d$germDuration[specific_cases] <- newtime
+d$responseValueNum[specific_cases] <- as.numeric(newvalue)
+
+# chien10 exp4: storage relative humidity only in storage.humidity
+specific_cases <- d$datasetID %in% "chien10" & d$study %in% "exp4"
+d$other.treatment[specific_cases] <- paste0("Storage RH ", d$storage.humidity[specific_cases], "%")
+
+# muller03: table 1a is the average of table 2 
+d <- d[!(d$datasetID %in% "muller03" & d$figure %in% "Table1a"), ]
+specific_cases <- d$datasetID %in% "muller03"
+d$other.treatment[specific_cases] <- paste0("moisture content ", d$storage.humidity[specific_cases], "%")
+
+# table 2 is too complex for my brain
+d <- d[!(d$datasetID %in% "zardari19" & d$study %in% "exp1" & d$figure %in% "Table 2"), ]
+# scrapping issue below
+d <- d[!(d$datasetID %in% "zardari19" & d$study %in% "exp1" & d$figure %in% "Figure 3" & d$germTemp %in% "15" &
+           d$chillDuration %in% "60" & as.numeric(d$responseValueNum) > 70), ]
+
+#-------------------------------------------------------------------------------------------------------#
+
+# Save initial number of unique IDs
+oldids <- unique(data.frame(datasetID = d$datasetID, study = d$study, genusspecies = paste0(d$genus, '_', d$species)))
+
+# Here, some vetos! I don't want to clean data I will not use
+# First veto: chemical we absolutely want to remove
+vetochems <- 'GA|BAP|ABA|hormone|regulator|kinetin|fertilizer|probiotic|herbicide|fungicide|captan|PEG|KNO3|IBA|thiourea|benzyladenine|Tween'
+chem.toremove <- unique(d[grepl(vetochems, d$chemicalCor),'chemicalCor'])
+d <- d[!(d$chemicalCor %in% chem.toremove),]
+
+# First veto updated: chemical --- during soaking --- we absolutely want to remove
+vetochems_soaking <- 'GA|BA|ABA|Tween|fungicide|Benomyl|captan|Ethephon|ACC|cytokinin|paclobutrazol|KNO3|KN'
+chem.toremove <- unique(d[grepl(vetochems_soaking, d$soaked.in),'soaked.in'])
+d <- d[!(d$soaked.in %in% chem.toremove),]
+
+# Second veto: misc. treatment we absolutely want to remove
+misc.toremove <- unique(d[grepl('stress', d$other.treatment),'other.treatment'])
+d <- d[!(d$other.treatment %in% misc.toremove),]
+
+# Third veto: no info on germination temperature or duration
+d <- d[!(d$germTempGen %in% c(NA, 'NA', 'ambient')) & !(d$germDuration %in% c(NA, 'unknown')),]
+
+# Fourth veto: no seed number
+d <- d[!is.na(d$nseeds_total) & d$nseeds_total != 0, ]
+
+#-------------------------------------------------------------------------------------------------------#
 
 # RESPONSE
 resp <- c("responseVar", "responseValueNum", "nseeds_total")
@@ -79,14 +250,53 @@ d <- unique(d[, c(treats, resp, 'figure')])
 d <- merge(x = d, y = dtreat, by = treats, all = TRUE)
 d$genusspecies <- paste0(d$genus, '_', d$species)
 
+#-------------------------------------------------------------------------------------------------------#
+# Here, deal with some repetition
 
-originald[originald$datasetID %in% 'nurse08' & originald$responseVar %in% 'percent.germ', c('Notes','responseVar')]
-test <- originald[originald$datasetID %in% 'nurse08' & originald$responseVar %in% 'percent.germ' & originald$study %in% 'exp4', ]
+# ma03: table 2 repeats the daY 30 of the figure 1
+specific_cases <- d$datasetID %in% "ma03" & d$figure %in% "Table 2" &
+  d$uniqueID %in% d$uniqueID[d$datasetID %in% "ma03" & d$figure %in% "Figure 1"]
+d <- d[!specific_cases, ]
 
-# Save initial number of unique dataset*experiment*species
-oldids <- unique(d[c('datasetID', 'study', 'genusspecies')])
+# hatzilazarou21: table 2 repeats day 91 of fig 4
+specific_cases <- d$datasetID %in% "hatzilazarou21" & d$figure %in% "table2" &
+  d$uniqueID %in% d$uniqueID[d$datasetID %in% "hatzilazarou21" & d$figure %in% c("figure4a", "figure4b", "figure4c", "fig4d")]
+d <- d[!specific_cases, ]
 
-# First veto: response variable
+# idem, repetition
+d <- d[!(d$datasetID %in% "harrington09" & d$study %in% "exp1" & d$figure %in% "table1"), ]
+
+# parmenter96: it seems that there is a duplicate
+specific_cases <- d$datasetID %in% "parmenter96" & d$responseVar %in% "percent.germ" & duplicated(paste(d$uniqueID, d$responseVar))
+d <- d[!specific_cases, ]
+
+# table 1 repeat some points
+d <- d[!(d$datasetID %in% "zardari19" & d$study %in% "exp1" & d$figure %in% "Table 1"), ]
+
+#-------------------------------------------------------------------------------------------------------#
+# HERE: WEIRD STUFF WHERE I WOULD NEED TO GO BACK TO THE PAPERS
+specific_cases <- d$datasetID %in% "tang21" &
+  ((d$treatment %in% "after-ripening (30 days)" & d$germDuration %in% "30" & as.numeric(d$responseValueNum) %in% 0) |
+     (d$treatment %in% "after-ripening (60 days)" & d$germDuration %in% "0" & as.numeric(d$responseValueNum) %in% 57.8))
+d <- d[!specific_cases, ]
+#-------------------------------------------------------------------------------------------------------#
+
+
+# Check: several percent.germ values for the same treatment combination (at the same time)
+# Which would mean several curves that the treatments don't tell apart, and !duplicated() below would keep only one (randomly I think)
+germ <- unique(d[d$responseVar %in% "percent.germ", c("uniqueID", "responseValueNum")])
+dupid <- unique(germ$uniqueID[duplicated(germ$uniqueID)])
+if (length(dupid) > 0) {
+  warning(length(dupid), " treatment combinations have several different percent.germ values (see 'dupcheck')")
+  dupcheck <- d[d$uniqueID %in% dupid & d$responseVar %in% "percent.germ",
+                c("datasetID", "study", "genusspecies", "lotID", "other.treatment", "figure",
+                  "chillTemp", "chillDuration", "germTemp", "germDuration", "responseValueNum", "uniqueID")]
+  print(aggregate(uniqueID ~ datasetID + study + genusspecies, data = dupcheck, function(x) length(unique(x))))
+}
+
+stop()
+
+# Veto on response variable: keep one row per treatment combination, percent.germ first
 priority <- c("percent.germ") # here, just in case, we could set several responses variables we want to prioritize
 d <- d[order(d$uniqueID, match(d$responseVar, priority)), ]
 d <- d[!duplicated(d$uniqueID), ]
@@ -97,29 +307,6 @@ filteredd$responseValueNum <- as.numeric(filteredd$responseValueNum)
 filteredd <- filteredd[filteredd$nseeds_total != 0 & !is.na(filteredd$nseeds_total),]
 filteredd$nseeds <- filteredd$nseeds_total*(filteredd$responseValueNum)/100
 
-# Second veto: chemical we absolutely want to remove
-vetochems <- 'GA|BAP|ABA|hormone|regulator|kinetin|fertilizer|probiotic|herbicide|fungicide|captan|PEG|KNO3|IBA|thiourea|benzyladenine|Tween'
-chem.toremove <- unique(d[grepl(vetochems, d$chemicalCor),'chemicalCor'])
-# chem.notremoved <- unique(d[!grepl(vetochems, d$chemicalCor),'chemicalCor'])
-# chem.notremoved
-filteredd <- filteredd[!(filteredd$chemicalCor %in% chem.toremove),]
-
-# Second veto updated: chemical --- during soaking --- we absolutely want to remove
-vetochems_soaking <- 'GA|BA|ABA|Tween|fungicide|Benomyl|captan|Ethephon|ACC|cytokinin|paclobutrazol|KNO3|KN'
-chem.toremove <- unique(d[grepl(vetochems_soaking, d$soaked.in),'soaked.in'])
-chem.notremoved <- unique(d[!grepl(vetochems_soaking, d$soaked.in),'soaked.in'])
-filteredd <- filteredd[!(filteredd$soaked.in %in% chem.toremove),]
-
-# Third veto: misc. treatment we absolutely want to remove
-misc.toremove <- unique(d[grepl('stress', d$other.treatment),'other.treatment'])
-filteredd <- filteredd[!(filteredd$chemicalCor %in% misc.toremove),]
-
-# For Ken: id of studies remaining at this step
-# ids <- unique(filteredd[c('datasetID', 'study', 'genusspecies')])
-# write.csv(ids, file.path('studyDesign', 'ids_for_ken', 'ids_after_step3.csv'))
-
-# Fourth veto: no info on germination temperature
-filteredd <- filteredd[!(filteredd$germTempGen %in% c(NA, 'NA')),]
 
 # Here I'm discarding studies where I knopw the germTempGen could not be corrected earlier (~ 300 rows, who cares?!)
 for(i in 1:nrow(idsnotcorrected)){
@@ -128,7 +315,7 @@ for(i in 1:nrow(idsnotcorrected)){
 }
 
 ids <- unique(filteredd[c('datasetID', 'study', 'genusspecies')])
-ids <- ids[!(ids$datasetID == 'forbes09' & ids$study == 'exp20'),]
+# ids <- ids[!(ids$datasetID == 'forbes09' & ids$study == 'exp20'),]
 ids <- ids[!(ids$datasetID == 'kolodziejek19' & ids$study == 'exp0'),] # I don't understand photoperiodCor in this study, nor cleanPhotoperiod.R, so I don't want to make any mistake (TO CHECK!)
 
 ids$misc.tokeep <- ids$misc.check <- NA
@@ -143,26 +330,12 @@ filteredd$other.treatment.details <- NA
 ## A particular case of misc. treatment: the color of the seeds
 # We want to keep both brown and black, so we're dealing with this (but we still want to save the info somewhere)
 # before entering the loop (it's easier, I'm lazy)
-filteredd[filteredd$other.treatment %in% c('brown seeds', 'black seeds') &
-            filteredd$datasetID == 'nurse08', 'other.treatment.details'] <- 
-  filteredd[filteredd$other.treatment %in% c('brown seeds', 'black seeds') &
-              filteredd$datasetID == 'nurse08', 'other.treatment']
-filteredd[filteredd$other.treatment %in% c('brown seeds', 'black seeds') &
-            filteredd$datasetID == 'nurse08', 'other.treatment'] <- 'brown/black seeds'
+specific_cases <- filteredd$datasetID == 'nurse08' & grepl('brown seeds|black seeds', filteredd$other.treatment)
+soil <- ifelse(grepl('soil at', filteredd$other.treatment[specific_cases]),
+               sub('.*( soil at .*kPa)$', '\\1', filteredd$other.treatment[specific_cases]), '')
+filteredd$other.treatment.details[specific_cases] <- sub(' soil at .*kPa$', '', filteredd$other.treatment[specific_cases])
+filteredd$other.treatment[specific_cases] <- paste0('brown/black seeds', soil)
 
-# Added March 17 - soil kPa was nowhere
-filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4a', 'Fig 4e'), 'other.treatment'] <- 
-  paste0(filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4a', 'Fig 4e'), 'other.treatment'],
-         ' soil at 0kPa')
-filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4b', 'Fig 4f'), 'other.treatment'] <- 
-  paste0(filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4b', 'Fig 4f'), 'other.treatment'],
-         ' soil at -0.32kPa')
-filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4c', 'Fig 4g'), 'other.treatment'] <- 
-  paste0(filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4c', 'Fig 4g'), 'other.treatment'],
-         ' soil at -10kPa')
-filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4d', 'Fig 4h'), 'other.treatment'] <- 
-  paste0(filteredd[filteredd$datasetID %in% 'nurse08' & filteredd$figure %in% c('Fig 4d', 'Fig 4h'), 'other.treatment'],
-         ' soil at -500kPa')
 
 ## Another particular case of misc. treatment: the color of the seeds
 filteredd[filteredd$other.treatment %in% c('Brown seed', 'Black seed') &
@@ -238,8 +411,10 @@ filteredd[filteredd$datasetID %in% 'jang22' & filteredd$study %in% 'exp7' & filt
 
 # Add Sept 18 (2026) scrapping mistake in harrington09
 times <- c("0", "2.958", "4.133", "4.804")
-newd[newd$datasetID == 'harrington09' & newd$study == 'exp2' & newd$figure == 'figure2' & is.na(newd$chillDuration) &
-       newd$germDuration %in% times, 'responseValueNum'] <- rep(0, 4)
+filteredd[filteredd$datasetID == 'harrington09' & filteredd$study == 'exp2' & filteredd$figure == 'figure2' & is.na(filteredd$chillDuration) &
+            filteredd$germDuration %in% times, 'responseValueNum'] <- rep(0, 4)
+filteredd[filteredd$datasetID == 'harrington09' & filteredd$study == 'exp2' & filteredd$figure == 'figure2' & is.na(filteredd$chillDuration) &
+            filteredd$germDuration %in% times, 'nseeds'] <- rep(0, 4)
 
 
 # -----------------------------
