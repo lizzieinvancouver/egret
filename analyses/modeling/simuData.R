@@ -74,7 +74,8 @@ N_seedlots <- ceiling(3 * rbeta(N_species, 2, 5))
 N_conditions <- ceiling(3 * rbeta(sum(N_seedlots), 5, 5))
 N_phases <- ceiling(3 * rbeta(sum(N_conditions), 5, 5) + 2.01)
 N_seeds <- round(runif(sum(N_conditions), 30, 300))
-N_obs <- round(10 * rbeta(sum(N_conditions), 1, 2)) + 1
+N_obs <- rep(200, sum(N_conditions))
+# N_obs <- round(100 * rbeta(sum(N_conditions), 1, 2)) + 1
 
 sp <- 1:50
 sp_id_by_sl <- rep(1:sum(N_species), times = N_seedlots)
@@ -107,9 +108,11 @@ for(i in 1:sum(N_conditions)){
   
   is_equal <- FALSE
   while(!is_equal){
-    cond_obs <- sort(unique(c(ceiling(runif(N_obs[i], 0, sum(dur[(sum(N_phases[0:(i-1)]) + 2):(sum(N_phases[0:(i - 1)]) + N_phases[i])]))), sum(dur[(sum(N_phases[0:(i-1)]) + 2):(sum(N_phases[0:(i - 1)]) + N_phases[i])]))))
+    cond_obs <- ceiling(seq(1, sum(dur[(sum(N_phases[0:(i-1)]) + 1):(sum(N_phases[0:(i - 1)]) + N_phases[i])]), length.out = 200))
+    # cond_obs <- sort(unique(c(ceiling(runif(N_obs[i], 0, sum(dur[(sum(N_phases[0:(i-1)]) + 2):(sum(N_phases[0:(i - 1)]) + N_phases[i])]))), sum(dur[(sum(N_phases[0:(i-1)]) + 2):(sum(N_phases[0:(i - 1)]) + N_phases[i])]))))
     if(length(cond_obs) == N_obs[i]){
-      obs[(sum(N_obs[0:(i - 1)]) + 1):(sum(N_obs[0:(i - 1)]) + N_obs[i])] <- cond_obs + dur[(sum(N_phases[0:(i-1)]) + 1)]
+      obs[(sum(N_obs[0:(i - 1)]) + 1):(sum(N_obs[0:(i - 1)]) + N_obs[i])] <- cond_obs
+      # obs[(sum(N_obs[0:(i - 1)]) + 1):(sum(N_obs[0:(i - 1)]) + N_obs[i])] <- cond_obs + dur[(sum(N_phases[0:(i-1)]) + 1)]
       break
     }
   }
@@ -128,7 +131,8 @@ nlx <- 1.05
 tlx <- 2.06 / 2.32
 nlp <- 2
 tlp <- 0.49 / 2.32
-nls <- 1.16
+nls <- 0
+# nls <- 1.16
 tls <- 1.08 / 2.32
 
 tmin <- 0
@@ -138,13 +142,16 @@ logit_vbl <- rnorm(N_species, nlv, tlv)
 log_dcy <- rnorm(N_species, nld, tld)
 vbl <- rlogitnorm(N_species, nlv, tlv)
 dcy <- rlnorm(N_species, nld, tld)
+drv <- rlogitnorm(N_species, -1, 0.5 / 2.32)
+wtv <- rlogitnorm(N_species, 1, 0.5 / 2.32)
 olv <- rlnorm(N_species, tlv / 10, tlv / 100)
 old <- rlnorm(N_species, tld / 10, tld / 100)
 
 drc <- rlogitnorm(N_species, -2, 1)
 wtc <- rlogitnorm(N_species, 2, 1)
-logitdrm <- rnorm(N_species, 2, 1)
-dbr <- rlnorm(N_species, 0.1, 0.01)
+logitdrm <- rnorm(N_species, 0, 1)
+dbr <- rnorm(N_species, 0, 0.0001 / 2.32)
+# dbr <- rlnorm(N_species, -5, 0.01)
 dth <- rnorm(N_species, 10, 3)
 
 drg <- rlogitnorm(N_species, -2, 1)
@@ -174,37 +181,43 @@ for(i in 1:N_species){
       cond_moist <- moist[(sum(N_phases[0:(k-1)]) + 1):(sum(N_phases[0:(k - 1)]) + N_phases[k])]
       cond_obs <- obs[(sum(N_obs[0:(k-1)]) + 1):(sum(N_obs[0:(k - 1)]) + N_obs[k])]
       
-      temp_series <- rep(cond_temp, times = cond_dur)
-      moist_series <- rep(cond_moist, time = cond_dur)
+      change_germ <- -log(2) * (rep(drv[i], N_phases[k]) + rep(wtv[i] - drv[i], N_phases[k]) * cond_moist) / dcy_sl[j]
+      change_dorm_break <- (rep(drc[i], N_phases[k]) + rep(wtc[i] - drc[i], N_phases[k]) * cond_moist) * rep(dbr[i], N_phases[k]) * (cond_temp - rep(dth[i], N_phases[k]))
+      cond_germ_moist <- rep(drg[i], N_phases[k]) + rep(wtg[i] - drg[i], N_phases[k]) * cond_moist
+      cond_temp_forcing <- swe_model(cond_temp, tmin, xopt[i] * (tmax - tmin), tmax, delta[i])
       
-      log_germinability <- - log(2) * moist_series / dcy_sl[j]
-      accum_germinability <- vbl_sl[j] * exp(cumsum(log_germinability))
+      log_germ <- rep(change_germ, times = cond_dur)
+      logit_dorm_break <- rep(change_dorm_break, times = cond_dur)
+      germ_moist <- rep(cond_germ_moist, times = cond_dur)
+      temp_forcing <- rep(cond_temp_forcing, times = cond_dur)
       
-      logit_dorm_break <- ( drc[i] * (1 - moist_series) + wtc[i] * moist_series ) * dbr[i] * (temp_series - dth[i])
-      logit_dorm_break[1] <- logit_dorm_break[1] + logitdrm[i]
+      logit_dorm_break[1] <- logit_dorm_break[1] + logitdrm[1]
+      
+      accum_germ <- vbl_sl[j] * exp(cumsum(log_germ))
       accum_dorm_break <- invlogit(cumsum(logit_dorm_break))
+      hazard <- germ_moist * accum_dorm_break * temp_forcing
+      accum_hazard <- cumsum(hazard)
       
-      forcing <- swe_model(temp_series, tmin, xopt[i] * (tmax - tmin), tmax, delta[i])
-      accum_forcing <- cumsum(forcing)
-      
-      cond_germinability <- runif(N_seeds[k], 0, 1)
+      cond_germ <- runif(N_seeds[k], 0, 1)
       cond_threshold <- rlogis(N_seeds[k], psi0[i], sigma[i])
       
       for(s in 1:N_seeds[k]){
-        if(cond_germinability[s] <= accum_germinability[length(accum_germinability)]){
+        reached <- which(cond_threshold[s] <= accum_hazard)
+        if(length(reached) == 0){
           next
         }
-        if(cond_threshold[s] > accum_forcing[length(accum_forcing)]){
-          next
+        day <- reached[1]
+        if(cond_germ[s] < accum_germ[day]){
+          germ[sum(N_obs[0:(k-1)]) + which((cond_obs - day) > 0)[1]] <- 
+            germ[sum(N_obs[0:(k-1)]) + which((cond_obs - day) > 0)[1]] + 1
         }
-        day <- which(cond_threshold[s] <= accum_forcing)[1]
-        germ[sum(N_obs[0:(k-1)]) + which((cond_obs - day) > 0)[1]] <- 
-          germ[sum(N_obs[0:(k-1)]) + which((cond_obs - day) > 0)[1]] + 1
       }
     }
   }
 }
 
+pdf("modeling/figures/checkSimuData.pdf", height = 12, width = 12)
+par(mfrow = c(4, 4))
 for(i in 1:N_species){
   for(j in (sum(N_seedlots[0:(i-1)]) + 1):(sum(N_seedlots[0:(i - 1)]) + N_seedlots[i])){
     for(k in (sum(N_conditions[0:(j-1)]) + 1):(sum(N_conditions[0:(j - 1)]) + N_conditions[j])){
@@ -229,6 +242,76 @@ for(i in 1:N_species){
     }
   }
 }
+dev.off()
+
+check <- 29
+i <- sp_id[check]
+j <- sl_id[check]
+sl_cond <- (sum(N_conditions[0:(j-1)]) + 1):(sum(N_conditions[0:(j - 1)]) + N_conditions[j])
+k <- sl_cond[check - sum(N_conditions[0:(j-1)])]
+
+pdf("modeling/figures/checkCondition.pdf", height = 12, width = 12)
+par(mfrow = c(4, 4))
+cond_phase <- phase[(sum(N_phases[0:(k-1)]) + 1):(sum(N_phases[0:(k - 1)]) + N_phases[k])]
+cond_temp <- temp[(sum(N_phases[0:(k-1)]) + 1):(sum(N_phases[0:(k - 1)]) + N_phases[k])]
+cond_dur <- dur[(sum(N_phases[0:(k-1)]) + 1):(sum(N_phases[0:(k - 1)]) + N_phases[k])]
+cond_moist <- moist[(sum(N_phases[0:(k-1)]) + 1):(sum(N_phases[0:(k - 1)]) + N_phases[k])]
+cond_obs <- obs[(sum(N_obs[0:(k-1)]) + 1):(sum(N_obs[0:(k - 1)]) + N_obs[k])]
+
+change_germ <- -log(2) * (rep(drv[i], N_phases[k]) + rep(wtv[i] - drv[i], N_phases[k]) * cond_moist) / dcy_sl[j]
+change_dorm_break <- (rep(drc[i], N_phases[k]) + rep(wtc[i] - drc[i], N_phases[k]) * cond_moist) * rep(dbr[i], N_phases[k]) * (cond_temp - rep(dth[i], N_phases[k]))
+cond_germ_moist <- rep(drg[i], N_phases[k]) + rep(wtg[i] - drg[i], N_phases[k]) * cond_moist
+cond_temp_forcing <- swe_model(cond_temp, tmin, xopt[i] * (tmax - tmin), tmax, delta[i])
+
+log_germ <- rep(change_germ, times = cond_dur)
+logit_dorm_break <- rep(change_dorm_break, times = cond_dur)
+germ_moist <- rep(cond_germ_moist, times = cond_dur)
+temp_forcing <- rep(cond_temp_forcing, times = cond_dur)
+
+logit_dorm_break[1] <- logit_dorm_break[1] + logitdrm[1]
+
+accum_germ <- vbl_sl[j] * exp(cumsum(log_germ))
+accum_dorm_break <- invlogit(cumsum(logit_dorm_break))
+hazard <- germ_moist * accum_dorm_break * temp_forcing
+accum_hazard <- cumsum(hazard)
+
+plot.new()
+plot(change_germ)
+plot(log_germ)
+plot(accum_germ)
+
+curve(dbr[i] * (x - dth[i]), from = 0, to = 40)
+abline(h = 0, lty = 3)
+abline(v = dth[i], lty = 3)
+plot(change_dorm_break)
+plot(logit_dorm_break)
+plot(accum_dorm_break)
+
+curve(swe_model(x, tmin, xopt[i] * (tmax - tmin), tmax, delta[i]), from = 0, to = 40)
+plot(cond_temp_forcing)
+plot(temp_forcing)
+plot.new()
+
+curve(dlogis(x, psi0[i], sigma[i]), from = 0, to = 5)
+plot(hazard)
+plot(accum_hazard)
+
+cond_obs <- obs[(sum(N_obs[0:(k-1)]) + 1):(sum(N_obs[0:(k - 1)]) + N_obs[k])]
+cond_germ <- germ[(sum(N_obs[0:(k-1)]) + 1):(sum(N_obs[0:(k - 1)]) + N_obs[k])]
+
+cum_per_germ <- cumsum(cond_germ) / N_seeds[k] * 100
+
+plot(x = NULL,
+     y = NULL,
+     xlim = c(0, sum(cond_dur)),
+     ylim = c(0, 100),
+     xlab = "Duration (Day)",
+     ylab = "Cumulative percent generation (%)")
+
+abline(v = cumsum(cond_dur))
+points(cond_obs, cum_per_germ)
+
+dev.off()
 
 # N_species <- 50
 # N_seedlots <- ceiling(3 * rbeta(N_species, 2, 5))
@@ -255,6 +338,6 @@ data <- list("N_species" = N_species,
              "observations" = obs,
              "germinated_seeds" = germ)
 
-fit <- stan(file = "stan/storTest.stan",
-            data = data, init = "random", seed = 8838184,
-            warmup = 1, iter = 2, chains = 1)
+# fit <- stan(file = "stan/storTest.stan",
+#             data = data, init = "random", seed = 8838184,
+#             warmup = 1, iter = 2, chains = 1)
