@@ -318,10 +318,7 @@ generated quantities {
 	      + b_photo_ospree[spOspree[i]] * x3_ospree[i], sigma_y_ospree);
   }
   
-  for (i in 1:N_shared){
-    y_both_gen[i] = normal_rng(a_both +
-    b_both* b_force_ospree[shared_sp[i]], sigma_y_both);
-  }
+  
 } 
   
 
