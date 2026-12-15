@@ -5,10 +5,12 @@
 functions {
   matrix lambda_vcv(matrix vcv, real lambda, real sigma){
     matrix[rows(vcv),cols(vcv)] local_vcv;
+   // matrix[rows(vcv),cols(vcv)] sigma_mat;  
     local_vcv = vcv * lambda;
     for(i in 1:rows(local_vcv))
       local_vcv[i,i] = vcv[i,i];
       return(quad_form_diag(local_vcv, rep_vector(sigma, rows(vcv))));
+
   }
   
   // prior from Michael Betancourt for ordered cutpoints
@@ -68,15 +70,21 @@ data {
   vector[N_ospree] x1_ospree; 	// predictor (forcing)
   vector[N_ospree] x2_ospree; 	// predictor (chilling)
   vector[N_ospree] x3_ospree; 	// predictor (photoperiod)
-  matrix[N_ospreeSp,N_ospreeSp]Vphy_ospree;     // phylogeny
+  matrix[N_ospreeSp,N_ospreeSp]Vphy_ospree;    
   
   //combined slope model:
   int<lower=0> N_shared;
-  array[N_shared] int shared_sp;
-  // array[N_shared] int shared_sp_egret;
+  array[N_shared] int shared_sp_ospree;
+  array[N_shared] int shared_sp_egret;
 
 }
 
+transformed data{
+  print ("sp_prop:", sp_prop);
+  print ("sp_ospree:", spOspree);
+  print ("shared_sp_ospree:", shared_sp_ospree);
+  print ("shared_sp_egret:", shared_sp_egret);
+}
 // The parameters accepted by the model. Our model
 // accepts two parameters 'mu' and 'sigma'.
 parameters {
@@ -121,12 +129,12 @@ parameters {
   real a_z_ospree;
   
   // for the combined 
-   real a_both;
-   real b_both;
-  
+  real b_both;
+  real a_both;
   real<lower=0> sigma_y_both; 
 
 }
+
 
 transformed parameters{
   //ospree
@@ -153,7 +161,7 @@ transformed parameters{
   for(i in 1:N_prop){
     
     calc_prop[i] = a_egret[sp_prop[i]] + bc_egret[sp_prop[i]] * c_prop[i] + bf_egret[sp_prop[i]] * f_prop[i];
-}
+  }
 
 }
 
@@ -216,11 +224,12 @@ model {
   
   kappa ~ exponential(.1); // 
   
-  matrix[N_ospreeSp,N_ospreeSp] vcv_a_ospree;     // phylogeny
-  matrix[N_ospreeSp,N_ospreeSp] vcv_bf_ospree;     // phylogeny
-  matrix[N_ospreeSp,N_ospreeSp] vcv_bc_ospree;     // phylogeny
-  matrix[N_ospreeSp,N_ospreeSp] vcv_bp_ospree;     // phylogeny
-
+  //ospree
+        matrix[N_ospreeSp,N_ospreeSp] vcv_a_ospree;    
+        matrix[N_ospreeSp,N_ospreeSp] vcv_bf_ospree;    
+        matrix[N_ospreeSp,N_ospreeSp] vcv_bc_ospree;    
+        matrix[N_ospreeSp,N_ospreeSp] vcv_bp_ospree;    
+  
 	vcv_a_ospree = cholesky_decompose(lambda_vcv(Vphy_ospree, lam_interceptsa_ospree, sigma_interceptsa_ospree));
   vcv_bf_ospree = cholesky_decompose(lambda_vcv(Vphy_ospree, lam_interceptsbf_ospree, sigma_interceptsbf_ospree));
   vcv_bc_ospree = cholesky_decompose(lambda_vcv(Vphy_ospree, lam_interceptsbc_ospree, sigma_interceptsbc_ospree));
@@ -233,43 +242,35 @@ model {
   b_photo_ospree ~ multi_normal_cholesky(rep_vector(b_zp_ospree, N_ospreeSp),vcv_bp_ospree);
   
   y_ospree ~ normal(y_ospree_hat, sigma_y_ospree);
-
- // Priors -- keep in Stan code, better for reproducibility and runs faster
-  a_z_ospree ~ normal(30, 10); // Same as before, seems okay
-  b_zf_ospree ~ normal(-2, 10); // updated prior ... I think we should also try 0, 10
-  b_zc_ospree ~ normal(-2, 10); // updated prior
-  b_zp_ospree ~ normal(0, 5); // updated prior
-
-    // All below: same as before, seems okay
-  lam_interceptsa_ospree ~ beta(1, 1);
-  lam_interceptsbf_ospree ~ beta(1, 1);
-  lam_interceptsbc_ospree~ beta(1, 1);
-  lam_interceptsbp_ospree ~ beta(1, 1);
-
-    // I don't have a good sense of how to set these, so keeping a little wide
-  sigma_interceptsa_ospree ~ normal(30, 20);
-  sigma_interceptsbf_ospree ~ normal(1, 5);
-  sigma_interceptsbc_ospree ~ normal(1, 5);
-  sigma_interceptsbp_ospree ~ normal(1, 5);
-    
-  sigma_y_ospree ~ normal(10, 10); // updated prior
-    
-    // New combined model:
-  vector[N_shared] mu;
   
-for(i in 1:N_shared){
-     mu[i]= a_both + b_both * b_force_ospree[shared_sp[i]];
-  } 
-  
-  a_both ~ normal(10, 10); // values from the extracted analysis
-  b_both ~ normal(0, 10); // Add value
-  sigma_y_both ~ normal(1,10); // Add value
-  
+    a_z_ospree ~ normal(30, 10); 
+    b_zf_ospree ~ normal(-2, 10); 
+    b_zc_ospree ~ normal(-2, 10); 
+    b_zp_ospree ~ normal(0, 5); 
+
+    lam_interceptsa_ospree ~ beta(1, 1);
+    lam_interceptsbf_ospree ~ beta(1, 1);
+    lam_interceptsbc_ospree~ beta(1, 1);
+    lam_interceptsbp_ospree ~ beta(1, 1);
     
-  bf_egret[shared_sp] ~ normal(mu, sigma_y_both);
+    sigma_interceptsa_ospree ~ normal(30, 20);
+    sigma_interceptsbf_ospree ~ normal(1, 5);
+    sigma_interceptsbc_ospree ~ normal(1, 5);
+    sigma_interceptsbp_ospree ~ normal(1, 5);
+    
+    sigma_y_ospree ~ normal(10, 10); 
+    
+   vector[N_shared] mu;
+   
+    mu = a_both + b_both * b_force_ospree[shared_sp_ospree];
+    
+    bf_egret[shared_sp_egret] ~ normal(mu, sigma_y_both);
+    
+    sigma_y_both ~ normal(1, 5); 
+    a_both ~ normal(1, 1); 
+    b_both ~ normal(0, 5); 
 
 }
-
 
 generated quantities {
   
