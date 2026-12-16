@@ -89,8 +89,8 @@ cphy <- vcv.phylo(phylo,corr=TRUE)
 
 da$numspp = as.integer(factor(da$latbi, levels = colnames(cphy)))
 #da$chillDurationS <- scale(da$chillDuration)
-da$chillDurationBW <- da$chillDuration/14
-#da$tempDayS <- scale(da$germTempGen)
+da$chillDurationM <- da$chillDuration/30
+da$tempDayS <- da$germTempGen/10
 
 mdl.dataAngio <- list(N_degen = sum(da$responseValue %in% c(0,1)),
                  N_prop = sum(da$responseValue>0 & da$responseValue<1),
@@ -106,14 +106,14 @@ mdl.dataAngio <- list(N_degen = sum(da$responseValue %in% c(0,1)),
                  y_prop = array(da$responseValue[da$responseValue>0 & da$responseValue<1],
                                 dim = sum(da$responseValue>0 & da$responseValue<1)),
                  
-                 c_degen = array(da$chillDurationBW[da$responseValue %in% c(0,1)],
+                 c_degen = array(da$chillDurationM[da$responseValue %in% c(0,1)],
                                  dim = sum(da$responseValue%in% c(0,1))),
-                 c_prop = array(da$chillDurationBW[da$responseValue>0 & da$responseValue<1],
+                 c_prop = array(da$chillDurationM[da$responseValue>0 & da$responseValue<1],
                                 dim = sum(da$responseValue>0 & da$responseValue<1)),
                  
-                 f_degen = array(da$germTempGen[da$responseValue %in% c(0,1)],
+                 f_degen = array(da$tempDayS[da$responseValue %in% c(0,1)],
                                  dim = sum(da$responseValue%in% c(0,1))),
-                 f_prop = array(da$germTempGen[da$responseValue>0 & da$responseValue<1],
+                 f_prop = array(da$tempDayS[da$responseValue>0 & da$responseValue<1],
                                 dim = sum(da$responseValue>0 & da$responseValue<1)),
                  Vphy = cphy)
 
@@ -252,7 +252,8 @@ smordbeta <-stan_model("stan/orderedbetalikelihood_2slopes.stan")
 fit <- sampling(smordbeta, mdl.dataAngio, 
                 iter = 4000, warmup = 2000,
                 chains = 4)
-
+}
+fit <- readRDS("analyseBudSeed/output/fit_full_angio_natural.rds")
 summ <- data.frame(summary(fit)[["summary"]])
 sampler_params  <- get_sampler_params(fit, inc_warmup = FALSE)
 diagnostics <- list(
@@ -262,10 +263,10 @@ diagnostics <- list(
   min_ess = min(summ$n_eff, na.rm = TRUE)
 )
 
-saveRDS(fit, file = 'analyseBudSeed/output/fit_full_angio.rds')
-saveRDS(summ, file = 'analyseBudSeed/output/summary_full_angio.rds')
-saveRDS(diagnostics, file = 'analyseBudSeed/output/diagnostics_full_angio.rds')
-}
+#saveRDS(fit, file = 'analyseBudSeed/output/fit_full_angio.rds')
+saveRDS(summ, file = 'analyseBudSeed/output/summary_full_angio_natural.rds')
+saveRDS(diagnostics, file = 'analyseBudSeed/output/diagnostics_full_angio_natural.rds')
+
 # For gymnosperm
 dg <- gym
 phylo <- gymPhy
