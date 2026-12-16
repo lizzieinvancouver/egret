@@ -268,3 +268,8 @@ minmaxbycounter$maxone[which(minmaxbycounter$datasetIDstudycount %in% maxones)] 
 ggplot(minmaxbycounter, aes(x=chemicalConcentDiff, y=respDiff, color=maxone)) +
   geom_point() + 
   facet_wrap(chemical~., scales="free")
+
+
+### Run a model on scarification checking for effect size
+chemical <- read.csv("effectSize/output/biggestEffectDataGAUnit.csv")
+chemical1 <- read.csv("effectSize/output/biggestEffectDataGA.csv")
