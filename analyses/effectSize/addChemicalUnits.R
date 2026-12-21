@@ -79,13 +79,13 @@ original$chemicalUnit[which(original$datasetID %in%
 #Add unit '%'
 original$chemicalUnit[which(original$datasetID =="teimouri13")]<-"%"
 
-#Change value into mg/L for comparison
+#Change value into ppm for comparison
 #Convert the log values in aldridge92, morozowska02 and watanabe02 are the other two studies using M as the unit.
 #Molecular weight was adapted from Millipore Sigma
 original <- original |>
   mutate(convertChemicalConcent = case_when (
     is.na(chemicalConcent) ~ NA_real_,
-    chemicalUnit=="mg/L" ~ chemicalConcent,
+    chemicalUnit=="ppm" ~ chemicalConcent,
     datasetID == "aldridge92" ~ 10^chemicalConcent *1000 * 346.37,
     datasetID == "morozowska02" ~ chemicalConcent * 1000 * 346.37,
     datasetID == "watanabe02" ~ chemicalConcent * 1000 * 346.37,
