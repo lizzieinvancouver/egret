@@ -9,6 +9,7 @@ library(dplyr)
 #Read the cleaned file including chemical concent and datasetID
 original <- read_csv("analyses/effectSize/output/biggestEffectDataGA.csv")
 
+original <- read.csv("effectSize/output/biggestEffectDataGA.csv")
 
 
 #Add a new empty column to the original database
@@ -79,25 +80,7 @@ original$chemicalUnit[which(original$datasetID %in%
 #Add unit '%'
 original$chemicalUnit[which(original$datasetID =="teimouri13")]<-"%"
 
-#Change value into ppm for comparison
-#Convert the log values in aldridge92, morozowska02 and watanabe02 are the other two studies using M as the unit.
-#Molecular weight was adapted from Millipore Sigma
-original <- original |>
-  mutate(convertChemicalConcent = case_when (
-    is.na(chemicalConcent) ~ NA_real_,
-    chemicalUnit=="ppm" ~ chemicalConcent,
-    datasetID == "aldridge92" ~ 10^chemicalConcent *1000 * 346.37,
-    datasetID == "morozowska02" ~ chemicalConcent * 1000 * 346.37,
-    datasetID == "watanabe02" ~ chemicalConcent * 1000 * 346.37,
-    chemicalUnit=="uM" ~ chemicalConcent / 1000 * 346.37,
-    chemicalUnit=="ppm" ~ chemicalConcent,
-    chemicalUnit=="ug/L" ~ chemicalConcent /1000,
-    chemicalUnit=="mM" ~ chemicalConcent * 346.37
-  ))
+#Convert log scaled chemical content back to ppm
 
-# Issue 1: scocco98, mamut20, wantanabe02 has extremely large values (>10,000) due to their large recorded value.
-# Issue 2: boscagli01 has an extremely small value (<0.001) due to concentration of 0.05 ug/L and 0.005 ug/L
+original$chemicalConcent[original$datasetID == "aldridge92"] <- exp(original$chemicalConcent[original$datasetID == "aldridge92"]) * 346.38 * 1000
 
-
-#Save the dataframe
-write_csv (original, "analyses/effectSize/output/biggestEffectDataGAUnit.csv")
