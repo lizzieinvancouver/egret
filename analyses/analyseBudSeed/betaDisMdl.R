@@ -35,7 +35,7 @@ if(length(grep("deirdre", getwd()) > 0)) {
 } else if(length(grep("victor", getwd())) > 0){
   setwd('~/projects/egret/analyses')
 } 
-source("analyseBudSeed/prepEgretUsda.R")
+#source("analyseBudSeed/prepEgretUsda.R")
 
 d <- read.csv("output/egretUSDA.csv", header = TRUE)
 # removing the rows with incomplete data:
@@ -44,29 +44,31 @@ d <- d[complete.cases(d),]
 # 372 spp
 set.seed(123)
 phylo <- ape::read.tree("output/usdaEgretFull.tre")
-#plot(phylo, show.node.label = TRUE)  # shows nodes on the plot
-#nodelabels()  # adds node numbers above nodes
+#plot(phylo, show.node.label = TRUE, cex = 0.3)  # shows nodes on the plot
+#nodelabels(cex = 0.5)  # adds node numbers above nodes
 
 # Get the node to seperate gym and angio
 #For usda only
 #tipsGym <- getDescendants(phylo, node = 705)
 #For egret+usda
-tipsGym <- getDescendants(phylo, node = 1264)
-
+tipsGym <- getDescendants(phylo, node = 1288)
 tipsGym <- tipsGym[tipsGym <= Ntip(phylo)]
 
 # Get only angio
 angioPhy <- drop.tip(phylo, phylo$tip.label[tipsGym])
+#plot(angioPhy, show.node.label = TRUE, cex = 0.3)
 
 # Get only gymno
 gymPhy <- keep.tip(phylo, phylo$tip.label[tipsGym])
-
+#plot(gymPhy, show.node.label = TRUE, cex = 0.3)
 angio <- d[d$latbi %in% angioPhy$tip.label, ]
 gym <- d[d$latbi %in% gymPhy$tip.label, ]
 
 #d <- d[!d$latbi %in% missing,]
-
+scaled <- TRUE
+natural <- FALSE
 # For angio
+
 da <- angio
 phylo <- angioPhy
 subby <- unique(da$latbi)
@@ -88,10 +90,42 @@ cphy <- vcv.phylo(phylo,corr=TRUE)
 # Prepare data for Stan - chilling hours between -20 and 10
 
 da$numspp = as.integer(factor(da$latbi, levels = colnames(cphy)))
-#da$chillDurationS <- scale(da$chillDuration)
+
+if(scaled){
+da$chillDurationS <- scale(da$chillDuration)
+da$tempDayS <- scale(da$germTempGen)
+}
+if(natural){
 da$chillDurationM <- da$chillDuration/30
 da$tempDayS <- da$germTempGen/10
-
+}
+if(scaled){
+  mdl.dataAngio <- list(N_degen = sum(da$responseValue %in% c(0,1)),
+                        N_prop = sum(da$responseValue>0 & da$responseValue<1),
+                        
+                        Nsp =  length(unique(da$latbi)),
+                        sp_degen = array(da$numspp[da$responseValue %in% c(0,1)],
+                                         dim = sum(da$responseValue%in% c(0,1))),
+                        sp_prop = array(da$numspp[da$responseValue>0 & da$responseValue<1],
+                                        dim = sum(da$responseValue>0 & da$responseValue<1)),
+                        
+                        y_degen = array(da$responseValue[da$responseValue %in% c(0,1)],
+                                        dim = sum(da$responseValue%in% c(0,1))),
+                        y_prop = array(da$responseValue[da$responseValue>0 & da$responseValue<1],
+                                       dim = sum(da$responseValue>0 & da$responseValue<1)),
+                        
+                        c_degen = array(da$chillDurationS[da$responseValue %in% c(0,1)],
+                                        dim = sum(da$responseValue%in% c(0,1))),
+                        c_prop = array(da$chillDurationS[da$responseValue>0 & da$responseValue<1],
+                                       dim = sum(da$responseValue>0 & da$responseValue<1)),
+                        
+                        f_degen = array(da$tempDayS[da$responseValue %in% c(0,1)],
+                                        dim = sum(da$responseValue%in% c(0,1))),
+                        f_prop = array(da$tempDayS[da$responseValue>0 & da$responseValue<1],
+                                       dim = sum(da$responseValue>0 & da$responseValue<1)),
+                        Vphy = cphy)
+}
+if(natural){
 mdl.dataAngio <- list(N_degen = sum(da$responseValue %in% c(0,1)),
                  N_prop = sum(da$responseValue>0 & da$responseValue<1),
                  
@@ -116,8 +150,10 @@ mdl.dataAngio <- list(N_degen = sum(da$responseValue %in% c(0,1)),
                  f_prop = array(da$tempDayS[da$responseValue>0 & da$responseValue<1],
                                 dim = sum(da$responseValue>0 & da$responseValue<1)),
                  Vphy = cphy)
-
+}
 ###Prior predictive check for running the model with natural units ----
+priorCheck <- FALSE
+if(priorCheck){
 a_z <- rnorm(1e6, -2, 0.25)
 
 mu <- boot::inv.logit(a_z)
@@ -242,31 +278,41 @@ plot(density(prior_sigma_bf),
 lines(density(post$sigma_bf), col = pal[2], lwd = 2)
 legend("topright", legend = c("Prior", "Posterior"), col = pal, lwd = 2)
 
+}
 
-
-runmodel <- FALSE
+runmodel <- TRUE
 if(runmodel){
+  if(natural){
 # Compile and run model
 smordbeta <-stan_model("stan/orderedbetalikelihood_2slopes.stan")
 
 fit <- sampling(smordbeta, mdl.dataAngio, 
                 iter = 4000, warmup = 2000,
                 chains = 4)
+
+#summ <- data.frame(summary(fit)[["summary"]])
+#sampler_params  <- get_sampler_params(fit, inc_warmup = FALSE)
+#diagnostics <- list(
+#  max_treedepth= max(sapply(sampler_params, function(x) max(x[, "treedepth__"]))),
+#  max_divergence = max(sapply(sampler_params, function(x) sum(x[, "divergent__"]))),
+#  max_rhat = max(summ$Rhat, na.rm = TRUE),
+#  min_ess = min(summ$n_eff, na.rm = TRUE)
+#)
+
+saveRDS(fit, file = 'analyseBudSeed/output/fit_full_angio_natural.rds')
+#saveRDS(summ, file = 'analyseBudSeed/output/summary_full_angio_natural.rds')
+#saveRDS(diagnostics, file = 'analyseBudSeed/output/diagnostics_full_angio_natural.rds')
+  }
+  if(scaled){
+    # Compile and run model
+    smordbeta <-stan_model("stan/orderedbetalikelihood_2slopes_scaled.stan")
+    
+    fit <- sampling(smordbeta, mdl.dataAngio, 
+                    iter = 4000, warmup = 2000,
+                    chains = 4)
+    saveRDS(fit, file = 'analyseBudSeed/output/fit_full_angio_scaled.rds')
+  }
 }
-fit <- readRDS("analyseBudSeed/output/fit_full_angio_natural.rds")
-summ <- data.frame(summary(fit)[["summary"]])
-sampler_params  <- get_sampler_params(fit, inc_warmup = FALSE)
-diagnostics <- list(
-  max_treedepth= max(sapply(sampler_params, function(x) max(x[, "treedepth__"]))),
-  max_divergence = max(sapply(sampler_params, function(x) sum(x[, "divergent__"]))),
-  max_rhat = max(summ$Rhat, na.rm = TRUE),
-  min_ess = min(summ$n_eff, na.rm = TRUE)
-)
-
-#saveRDS(fit, file = 'analyseBudSeed/output/fit_full_angio.rds')
-saveRDS(summ, file = 'analyseBudSeed/output/summary_full_angio_natural.rds')
-saveRDS(diagnostics, file = 'analyseBudSeed/output/diagnostics_full_angio_natural.rds')
-
 # For gymnosperm
 dg <- gym
 phylo <- gymPhy
