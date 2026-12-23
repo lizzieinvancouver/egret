@@ -34,7 +34,6 @@ usda <- read.csv("analyses/output/usdaGerminationCleaned.csv")
 ## load phylo (from Smith and Brown 2018)
 phy.plants<-read.tree("analyses/input/ALLMB.tre")
 
-
 ## made S&B2018 tree ultrametric!
 # added by vvdm on 17June2025
 # largely inspired by Isidora code
@@ -111,7 +110,7 @@ egret.phenosp.sps.inphylo <- egret.sps[which(!egret.sps%in%phy.sps.uniqu)] #48 o
 kewvec <- unique(kew$taxon_name)
 # now look up only for the species that we don't have a match with the tree:
 matchestree <- egret.phenosp.sps.inphylo[egret.phenosp.sps.inphylo %in% kewvec] 
-length(matchestree) # 26 out of 48 species in egret are not in kew taxon_name column. Below I will extract all taxon names that return a common accepted parent name ID
+length(matchestree) # 27 out of 48 species in egret are not in kew taxon_name column. Below I will extract all taxon names that return a common accepted parent name ID
 
 # create df of species names from egret
 sppegretkew <- subset(egret, latbi %in% egret.phenosp.sps.inphylo)
@@ -310,6 +309,12 @@ t <- t$latbi
 spp_smalltree <- unique(t)
 studyNosmall <- subset(egret_sub, latbi %in% spp_smalltree)
 
+#phy.sps.uniqu[grepl("Magnolia", phy.sps.uniqu)]#Carex
+#phy.sps.uniqu[grepl("Penstemon", phy.sps.uniqu)]#Penstemon
+#phy.sps.uniqu[grepl("Solidago", phy.sps.uniqu)]#Solidago
+#phy.sps.uniqu[grepl("Symphyotrichum", phy.sps.uniqu)]#Symphyotrichum
+#phy.sps.uniqu[grepl("Echinacea", phy.sps.uniqu)]#Echinacea
+#phy.sps.uniqu[grepl("Rosa", phy.sps.uniqu)]#Rosa
 #phy.sps.uniqu[grepl("Eucomis", phy.sps.uniqu)]#Eucomis_zambesiaca
 #phy.sps.uniqu[grepl("Leontice", phy.sps.uniqu)]#Leontice_leontopetalum
 #phy.sps.uniqu[grepl("Maackia", phy.sps.uniqu)]#Maackia_amurensis
@@ -320,7 +325,7 @@ studyNosmall <- subset(egret_sub, latbi %in% spp_smalltree)
 #phy.sps.uniqu[grepl("Eupatorium", phy.sps.uniqu)]#Eupatorium_fernaldii
 
 
-t <- c(t, "Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis","Celtis_schippii","Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis","Eupatorium_fernaldii")
+t <- c(t, "Carex_muskingumensis", "Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis", "Penstemon_mensarum", "Celtis_schippii", "Solidago_ptarmicoides", "Symphyotrichum_anomalum", "Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis", "Echinacea_hybr", "Eupatorium_fernaldii", "Rosa_eglanteria")
 
 
 smallTree <- keep.tip(phy.plants, which(phy.plants$tip.label %in% unique(t)))
@@ -399,7 +404,7 @@ status <- factor(status, levels = c("non-splicing", "splicing"))
 mycol <- c("black", "red")[status]
 
 # drop the tips we added to assist with single genus in egret
-pruned_tree <- drop.tip(pruned_tree, c("Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis","Celtis_schippii","Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis","Eupatorium_fernaldii"))
+pruned_tree <- drop.tip(pruned_tree, c("Carex_muskingumensis", "Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis", "Penstemon_mensarum", "Celtis_schippii", "Solidago_ptarmicoides", "Symphyotrichum_anomalum", "Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis", "Echinacea_hybr", "Eupatorium_fernaldii", "Rosa_eglanteria"))
 
 # plot the tree
 pdf("analyses/figures/egret_spliced.pdf", width = 20, height = 40)
@@ -408,7 +413,7 @@ dev.off()
 
 # make the full egret tree
 egretlist <- egret$sppMatch
-egretlist <- c(egretlist, "Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis","Celtis_schippii","Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis","Eupatorium_fernaldii")
+egretlist <- c(egretlist, "Carex_muskingumensis", "Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis", "Penstemon_mensarum", "Celtis_schippii", "Solidago_ptarmicoides", "Symphyotrichum_anomalum", "Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis", "Echinacea_hybr", "Eupatorium_fernaldii", "Rosa_eglanteria")
 
 egretTree1 <- keep.tip(phy.plants, phy.plants$tip.label[phy.plants$tip.label %in% egretlist])
 matchednamesegret1 <- matchednamesegret[!is.na(matchednamesegret$sppMatch), ]
@@ -431,7 +436,7 @@ for (i in spptoplice) {
   egretSpliced <- add.species.to.genus(tree = egretSpliced, species = i, where = "root")
 }
 # drop the tips we added to assist with single genus in egret
-egretSpliced <- drop.tip(egretSpliced, c("Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis","Celtis_schippii","Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis","Eupatorium_fernaldii"))
+egretSpliced <- drop.tip(egretSpliced, c("Carex_muskingumensis", "Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis", "Penstemon_mensarum", "Celtis_schippii", "Solidago_ptarmicoides", "Symphyotrichum_anomalum", "Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis", "Echinacea_hybr", "Eupatorium_fernaldii", "Rosa_eglanteria"))
 
 # plot the tree
 pdf("analyses/figures/egret_phy.pdf", width = 20, height = 50)
@@ -589,7 +594,7 @@ for (genus in vec) {
 smallTreeUltraSpliced <- smallTreeUltra
 
 # Loop and update the tree with one species a time
-for (i in spptoplice) {
+for (i in spptoplice1) {
   smallTreeUltraSpliced <- add.species.to.genus(tree = smallTreeUltraSpliced, species = i, where = "root")
 }
 
@@ -616,7 +621,7 @@ common_species <- intersect(smallTreeUltraSpliced$tip.label, studyNosmallSpliced
 pruned_tree <- drop.tip(smallTreeUltraSpliced, setdiff(smallTreeUltraSpliced$tip.label, common_species))
 
 # list of species got spliced
-target <- nomatchusda$usdaname
+target <- nomatchAfterKewcheck$usdaname
 
 # get the index of the tip
 tip_index <- match(target, pruned_tree$tip.label)
@@ -651,7 +656,7 @@ usdaUltra <- force.ultrametric(
 
 # splicing
 usdaSpliced <- usdaUltra
-for (i in spptoplice) {
+for (i in spptoplice1) {
   usdaSpliced <- add.species.to.genus(tree = usdaSpliced, species = i, where = "root")
 }
 
@@ -665,43 +670,19 @@ dev.off()
 
 setdiff(unique(usda$latbi), usdaSpliced$tip.label)
 setdiff(usdaSpliced$tip.label, unique(usda$latbi))
+
+usdaSpliced <- drop.tip(usdaSpliced, c("Rosa_damascena", "Celtis_pallida"))
 # write out the tree
 write.tree(usdaSpliced,"analyses/output/usdaPhylogenyFull.tre")
 
-# make the full egret tree
-egretlist <- egret$sppMatch
-egretlist <- c(egretlist, "Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis","Celtis_schippii","Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis","Eupatorium_fernaldii")
-fulllist <- union(egretlist, usdalist)
+# Combine two trees together
 
-fullTree <- keep.tip(phy.plants, phy.plants$tip.label[phy.plants$tip.label %in% fulllist])
-matchednamesegret1 <- matchednamesegret[!is.na(matchednamesegret$sppMatch), ]
-colnames(matchednamesegret1)[2] <- "name"
-colnames(matchednamesusda1)[2] <- "name"
-matchednamesfull <- rbind(matchednamesegret1, matchednamesusda1)
-name_map <- setNames(matchednamesfull$name, matchednamesfull$sppMatch)
+shared <- intersect(usdaSpliced$tip.label, egretSpliced$tip.label)
+length(shared)
+shared
 
-# replace the tip name with the name in egret
-fullTree$tip.label <- ifelse(fullTree$tip.label %in% names(name_map),
-                               name_map[fullTree$tip.label],
-                               fullTree$tip.label)
+trees <- c(usdaSpliced, egretSpliced)
+combined <- superTree(trees, method = "MRP", rooted = TRUE)
 
 
-fulltreeUltra <- force.ultrametric(
-  fullTree,
-  method = "extend"  # Extends terminal branches
-)
-
-# splicing
-spptoplicefull <- union(spptoplice, spptoplice1)
-
-fullSpliced <- fulltreeUltra
-for (i in spptoplicefull) {
-  fullSpliced <- add.species.to.genus(tree = fullSpliced, species = i, where = "root")
-}
-# drop the tips we added to assist with single genus in egret
-fullSpliced <- drop.tip(fullSpliced, c("Eucomis_zambesiaca","Leontice_leontopetalum","Maackia_amurensis","Celtis_schippii","Thymophylla_setifolia","Verbesina_occidentalis","Betonica_officinalis","Eupatorium_fernaldii"))
-fullSpecies <- unique(c(egret$latbi, usda$latbi))
-setdiff(unique(fullSpecies), fullSpliced$tip.label)
-setdiff(fullSpliced$tip.label, unique(fullSpecies))
-
-write.tree(fullSpliced,"analyses/output/usdaEgretFull.tre")
+write.tree(combined,"analyses/output/usdaEgretFull.tre")
