@@ -37,14 +37,12 @@ source('mcmc_visualization_tools.R', local=util)
 
 #Scaled data ----
 ## Angiosperm ----
-fit <- readRDS("analyseBudSeed/output/fit_full_angio.rds")
-summ <- readRDS("analyseBudSeed/output/summary_full_angio.rds")
-diagnostics <- readRDS("analyseBudSeed/output/diagnostics_full_angio.rds")
+fit <- readRDS("analyseBudSeed/output/output/fit_full_angio_scaled.rds")
 
 samples <- util$extract_expectand_vals(fit)
 
 base_samples <- util$filter_expectands(samples,
-                                       c('a_z', 'lambda_a', 'sigma_a', 'a', 'bf_z', 'lambda_bf', 'sigma_bf', 'bf','cutpoints', 'kappa'),
+                                       c('a_z', 'lambda_a', 'sigma_a', 'a', 'bf_z', 'lambda_bf', 'sigma_bf', 'bf', 'bc_z', 'lambda_bc', 'sigma_bc', 'bc','cutpoints', 'kappa'),
                                        check_arrays=TRUE)
 util$check_all_expectand_diagnostics(base_samples)
 
@@ -352,36 +350,12 @@ all_data$species_name <- species_names[all_data$species_idx]
 
 
 ## Gymnosperm ----
-dg <- gym
-phylo <- gymPhy
-subby <- unique(dg$latbi)
-
-namesphy <- phylo$tip.label
-phylo <- phytools::force.ultrametric(phylo, method="extend")
-phylo$node.label <- seq(1,length(phylo$node.label),1)
-ape::is.ultrametric(phylo)
-# plot(phylo, cex=0.7)
-
-phylo <- ape::keep.tip(phylo, subby) # exclude gymnosperms
-# plot(phylo, cex=0.7)
-cphy <- ape::vcv.phylo(phylo,corr=TRUE)
-rm(subby)
-
-cphy <- vcv.phylo(phylo,corr=TRUE)
-
-dg$numspp = as.integer(factor(dg$latbi, levels = colnames(cphy)))
-
-dg$chillDurationS <- scale(dg$chillDuration)
-dg$tempDayS <- scale(dg$germTempGen)
-
-fit <- readRDS("analyseBudSeed/output/fit_full_gymno.rds")
-summ <- readRDS("analyseBudSeed/output/summary_full_gymno.rds")
-diagnostics <- readRDS("analyseBudSeed/output/diagnostics_full_gymno.rds")
+fit <- readRDS("analyseBudSeed/output/output/fit_full_gymno_scaled.rds")
 
 samples <- util$extract_expectand_vals(fit)
 
 base_samples <- util$filter_expectands(samples,
-                                       c('a_z', 'lambda_a', 'sigma_a', 'a', 'bf_z', 'lambda_bf', 'sigma_bf', 'bf','cutpoints', 'kappa'),
+                                       c('a_z', 'lambda_a', 'sigma_a', 'a', 'bf_z', 'lambda_bf', 'sigma_bf', 'bf', 'bc_z', 'lambda_bc', 'sigma_bc', 'bc','cutpoints', 'kappa'),
                                        check_arrays=TRUE)
 util$check_all_expectand_diagnostics(base_samples)
 
@@ -1174,15 +1148,14 @@ dev.off()
 
 # Natural unit ----
 ## Angiosperm ----
-fit <- readRDS("analyseBudSeed/output/fit_full_angio_natural.rds")
-summ <- readRDS("analyseBudSeed/output/summary_full_angio_natural.rds")
+fit <- readRDS("analyseBudSeed/output/output/fit_full_angio_natural.rds")
 
 diagnostics <- util$extract_hmc_diagnostics(fit)
 samples <- util$extract_expectand_vals(fit)
 print(util$check_all_hmc_diagnostics(diagnostics))
 
 base_samples <- util$filter_expectands(samples,
-                                       c('a_z', 'lambda_a', 'sigma_a', 'a', 'bf_z', 'lambda_bf', 'sigma_bf', 'bf','cutpoints', 'kappa'),
+                                       c('a_z', 'lambda_a', 'sigma_a', 'a', 'bf_z', 'lambda_bf', 'sigma_bf', 'bf', 'bc_z', 'lambda_bc', 'sigma_bc', 'bc','cutpoints', 'kappa'),
                                        check_arrays=TRUE)
 util$check_all_expectand_diagnostics(base_samples)
 

@@ -272,4 +272,6 @@ ggplot(minmaxbycounter, aes(x=chemicalConcentDiff, y=respDiff, color=maxone)) +
 
 ### Run a model on scarification checking for effect size
 chemical <- read.csv("effectSize/output/biggestEffectDataGAUnit.csv")
-chemical1 <- read.csv("effectSize/output/biggestEffectDataGA.csv")
+
+summary(chemical$convertChemicalConcent)
+chemical <- chemical[chemical$datasetID != c("scocco98",  "mamut20", "wantanabe02"), ]

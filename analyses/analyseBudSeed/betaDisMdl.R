@@ -280,7 +280,7 @@ legend("topright", legend = c("Prior", "Posterior"), col = pal, lwd = 2)
 
 }
 
-runmodel <- TRUE
+runmodel <- FALSE
 if(runmodel){
   if(natural){
 # Compile and run model
