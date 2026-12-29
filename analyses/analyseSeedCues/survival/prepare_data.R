@@ -95,7 +95,7 @@ modeld$germTempGen <- as.numeric(modeld$germTempGen)
 # (5) - transform values a bit above or below 0 (due to scrapping uncertainty)
 # modeld$responseValueNum <- ifelse(modeld$responseValueNum > 1, 1, modeld$responseValueNum)
 # modeld$responseValueNum <- ifelse(modeld$responseValueNum < 0, 0, modeld$responseValueNum)
-modeld$germDuration <- ifelse(modeld$germDuration < 0, 0, modeld$germDuration)
+modeld$germDuration <- ifelse(modeld$germDuration < -modeld$coldStratDur, -modeld$coldStratDur, modeld$germDuration)
 
 modeld <- modeld[, c('datasetID', 'study', 'genusspecies', 'variety', 'provLatLonAlt', 'treatment', 'other.treatment', 'other.treatment.details', 'responseValueNum', 'nseeds', 'nseeds_total', 
                      'warmStratTemp', 'warmStratDur', 'chillTemp', 'coldStratTemp', 'coldStratDur', 'germTemp', 'germTempGen', 'germDuration')]
@@ -255,7 +255,7 @@ gymnos <- c("Juniperus_communis", "Juniperus_oxycedrus", "Hesperocyparis_arizoni
 spp <- uniq_species_ids 
 angiogymno_idxs <- spp %in% gymnos + 1 
 
-# One block per clade, each subtree re-rooted at the crown of its clade
+# One block per clade
 C_phy <- matrix(0, length(spp), length(spp), dimnames = list(spp, spp))
 for (c in 1:2) {
   tips <- spp[angiogymno_idxs == c]
@@ -292,3 +292,5 @@ stan_data <- list(
   angiogymno_idxs = angiogymno_idxs,
   C_phy = C_phy
 )
+
+saveRDS(stan_data, file = file.path('analyseSeedCues/survival/input', 'stan_data_79species.rds'))
