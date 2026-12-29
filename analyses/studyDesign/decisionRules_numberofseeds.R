@@ -48,6 +48,16 @@ d$responseValueNum[specific_cases & d$chillTemp %in% "15 and 25 then 3" & d$chil
 d$responseValueNum[specific_cases & d$chillTemp %in% "10 and 20 then 3" & d$chillDuration %in% "126 then 126"] <- 5.3
 d$responseValueNum[specific_cases & d$chillTemp %in% "10 and 20 then 3" & d$chillDuration %in% "126 then 168"] <- 1.3
 
+# the two curves are one experiment
+specific_cases <- d$datasetID %in% "mattana16" & d$figure %in% "Figure 1"
+during <- specific_cases & d$germTemp %in% "5"
+d$germDuration[during] <- as.numeric(d$germDuration[during]) - 90
+d$germTemp[during] <- "10"
+d$germTempGen[during] <- "10"
+d$germTempDay[during] <- "10"
+d$chillTemp[specific_cases] <- "5"
+d$chillDuration[specific_cases] <- "90"
+
 source('analyseSeedCues/summarizeStrat.R')
 #d <- read.csv('output/egretclean.csv')
 rm(list=ls()[which(!(ls() %in% c('originald', 'd', 'idsnotcorrected')))])
@@ -294,7 +304,11 @@ if (length(dupid) > 0) {
   print(aggregate(uniqueID ~ datasetID + study + genusspecies, data = dupcheck, function(x) length(unique(x))))
 }
 
-stop()
+# For now: remove the study x species that still have conflicting data (to check later)
+if (length(dupid) > 0) {
+  toremove <- unique(paste(dupcheck$datasetID, dupcheck$study, dupcheck$genusspecies))
+  d <- d[!(paste(d$datasetID, d$study, d$genusspecies) %in% toremove), ]
+}
 
 # Veto on response variable: keep one row per treatment combination, percent.germ first
 priority <- c("percent.germ") # here, just in case, we could set several responses variables we want to prioritize
